@@ -1,6 +1,6 @@
 # Carlos
 
-Carlos is a small Android assistant that runs on your phone and talks directly to the Gemini API. It has no application server, subscription, or cloud database. Your conversation stays in memory on the device; your messages and API key are sent only to Google when you use Gemini.
+Carlos is a small Android assistant that runs on your phone and talks directly to the Gemini Interactions API (`gemini-3.8-flash`). It has no application server, subscription, or cloud database. Chat history stays in memory on the device and is sent with `store=false`; your messages and API key go directly to Google when you use Gemini.
 
 ## Get the APK
 
@@ -12,7 +12,9 @@ The app supports Android 6.0 (API 23) and later, including the Samsung Galaxy A0
 
 1. Create an API key in [Google AI Studio](https://aistudio.google.com/apikey).
 2. Open Carlos, paste the key into **Chave da API Gemini**, and tap **Salvar chave**.
-3. Chat in Portuguese. Use **Apagar chave** to remove the locally stored key.
+3. Type a message and tap **Enviar**, or tap **Falar** and speak in Portuguese. Carlos reads replies aloud using the phone's text-to-speech engine. Use **Apagar chave** to remove the locally stored key.
+
+The first voice message requests microphone permission. Speech recognition uses the voice service installed on the phone and asks it to prefer offline recognition; offline availability depends on the installed service and downloaded language data. Spoken replies use the phone's text-to-speech engine.
 
 The key is encrypted with Android Keystore before it is saved on your phone. The app does not include a key in its source code or APK.
 
