@@ -16,6 +16,8 @@ The app supports Android 6.0 (API 23) and later, including the Samsung Galaxy A0
 
 The first voice message requests microphone permission. Speech recognition uses the voice service installed on the phone and asks it to prefer offline recognition; offline availability depends on the installed service and downloaded language data. Spoken replies use the phone's text-to-speech engine.
 
+If Gemini is temporarily overloaded, Carlos automatically retries a request up to two times before showing an error.
+
 The key is encrypted with Android Keystore before it is saved on your phone. The app does not include a key in its source code or APK.
 
 Google may offer free Gemini API usage subject to changing model availability, quotas, and terms. Free use is not guaranteed; check the current limits in Google AI Studio. If your account exceeds its free quota or has billing enabled, Google may charge for API use. GitHub Actions provides the build artifact subject to GitHub's usage and retention limits.
