@@ -360,15 +360,6 @@ public class MainActivity extends Activity {
 
     private String requestGemini(String apiKey, List<JSONObject> history) throws Exception {
         String endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions";
-        HttpURLConnection connection = (HttpURLConnection) new URL(endpoint).openConnection();
-        connection.setRequestMethod("POST");
-        connection.setConnectTimeout(20000);
-        connection.setReadTimeout(60000);
-        connection.setDoOutput(true);
-        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-        connection.setRequestProperty("x-goog-api-key", apiKey);
-        connection.setRequestProperty("Api-Revision", "2026-05-20");
-
         JSONArray input = new JSONArray();
         for (JSONObject turn : history) {
             JSONArray content = new JSONArray();
@@ -390,58 +381,78 @@ public class MainActivity extends Activity {
                 .put("input", input);
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
 
-        int status;
-        String responseText;
-        try {
-            try (OutputStream output = connection.getOutputStream()) {
-                output.write(payload);
-            }
-            status = connection.getResponseCode();
-            InputStream responseStream = status >= 200 && status < 300
-                    ? connection.getInputStream() : connection.getErrorStream();
-            responseText = readResponse(responseStream);
-        } finally {
-            connection.disconnect();
-        }
+        for (int attempt = 0; attempt < 3; attempt++) {
+            HttpURLConnection connection =
+                    (HttpURLConnection) new URL(endpoint).openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(60000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("x-goog-api-key", apiKey);
+            connection.setRequestProperty("Api-Revision", "2026-05-20");
 
-        if (status < 200 || status >= 300) {
-            throw new Exception(describeApiError(status, responseText));
-        }
-        JSONObject response = new JSONObject(responseText);
-        StringBuilder text = new StringBuilder();
-        String outputText = response.optString("output_text", "");
-        if (!outputText.isEmpty()) {
-            text.append(outputText);
-        } else {
-            JSONArray steps = response.optJSONArray("steps");
-            if (steps != null) {
-                for (int i = 0; i < steps.length(); i++) {
-                    JSONObject step = steps.getJSONObject(i);
-                    if (!"model_output".equals(step.optString("type"))) {
-                        continue;
-                    }
-                    JSONArray content = step.optJSONArray("content");
-                    if (content == null) {
-                        continue;
-                    }
-                    for (int j = 0; j < content.length(); j++) {
-                        JSONObject item = content.getJSONObject(j);
-                        String partText = "text".equals(item.optString("type"))
-                                ? item.optString("text", "") : "";
-                        if (!partText.isEmpty()) {
-                            if (text.length() > 0) {
-                                text.append('\n');
+            int status;
+            String responseText;
+            try {
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write(payload);
+                }
+                status = connection.getResponseCode();
+                InputStream responseStream = status >= 200 && status < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                responseText = readResponse(responseStream);
+            } finally {
+                connection.disconnect();
+            }
+
+            if (status == 503 && attempt < 2) {
+                int nextAttempt = attempt + 2;
+                runOnUiThread(() -> sendButton.setText("Tentando " + nextAttempt + "/3"));
+                Thread.sleep(2000L * (attempt + 1));
+                continue;
+            }
+            if (status < 200 || status >= 300) {
+                throw new Exception(describeApiError(status, responseText));
+            }
+
+            JSONObject response = new JSONObject(responseText);
+            StringBuilder text = new StringBuilder();
+            String outputText = response.optString("output_text", "");
+            if (!outputText.isEmpty()) {
+                text.append(outputText);
+            } else {
+                JSONArray steps = response.optJSONArray("steps");
+                if (steps != null) {
+                    for (int i = 0; i < steps.length(); i++) {
+                        JSONObject step = steps.getJSONObject(i);
+                        if (!"model_output".equals(step.optString("type"))) {
+                            continue;
+                        }
+                        JSONArray content = step.optJSONArray("content");
+                        if (content == null) {
+                            continue;
+                        }
+                        for (int j = 0; j < content.length(); j++) {
+                            JSONObject item = content.getJSONObject(j);
+                            String partText = "text".equals(item.optString("type"))
+                                    ? item.optString("text", "") : "";
+                            if (!partText.isEmpty()) {
+                                if (text.length() > 0) {
+                                    text.append('\n');
+                                }
+                                text.append(partText);
                             }
-                            text.append(partText);
                         }
                     }
                 }
             }
+            if (text.length() == 0) {
+                throw new Exception("O Gemini não retornou texto. Tente novamente.");
+            }
+            return text.toString();
         }
-        if (text.length() == 0) {
-            throw new Exception("O Gemini não retornou texto. Tente novamente.");
-        }
-        return text.toString();
+        throw new Exception("O Gemini está com alta demanda (503). Tente novamente em alguns instantes.");
     }
 
     private String describeApiError(int status, String responseText) {
@@ -457,6 +468,9 @@ public class MainActivity extends Activity {
         }
         if (status == 400 || status == 401 || status == 403) {
             return "A chave da API foi recusada. Confira-a no Google AI Studio.";
+        }
+        if (status == 503) {
+            return "O Gemini está com alta demanda (503). Tente novamente em alguns instantes.";
         }
         if (status == 429) {
             return "Limite de uso atingido. Aguarde ou confira as cotas do seu projeto Gemini.";
