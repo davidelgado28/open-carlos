@@ -464,7 +464,6 @@ public class MainActivity extends Activity {
                 return "Gemini (" + status + "): " + message;
             }
         } catch (JSONException ignored) {
-            // Fall through to a readable status-specific hint.
         }
         if (status == 400 || status == 401 || status == 403) {
             return "A chave da API foi recusada. Confira-a no Google AI Studio.";
